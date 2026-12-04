@@ -80,6 +80,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Scoop updates the local bucket before installing, so it must have a branch.
+          git switch -c ci-bucket-candidate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git add bucket/flisk.json
           git commit -m "candidate" --allow-empty
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
