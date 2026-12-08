@@ -67,6 +67,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # actions/checkout leaves a detached HEAD on pull requests; Scoop clones this checkout as a bucket and
+          # later runs `git pull` in it, which fails with "You are not currently on a branch". Put the checkout on
+          # a local branch first, so the clone has one too.
+          git checkout -B ci-bucket
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git add bucket/flisk.json
           git commit -m "candidate" --allow-empty
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
