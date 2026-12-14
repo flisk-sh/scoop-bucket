@@ -15,4 +15,4 @@ Each hour, [a workflow](.github/workflows/update.yml) looks for a new release. I
 
 `bucket/flisk.json` is written by `scripts/update-manifest.sh`. To change it, change the script.
 
-Bugs in Flisk itself go to [flisk-sh/flisk](https://github.com/flisk-sh/flisk/issues).
+Bugs in Flisk itself go to [flisk-sh/flisk](https://github.com/flisk-sh/flisk-cli/issues).
