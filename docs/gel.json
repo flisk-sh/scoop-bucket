@@ -57,7 +57,8 @@
     "legal-pages": "report",
     "repeat-fix": "report",
     "agent-surface": "report",
-    "crawl-trap": "report"
+    "crawl-trap": "report",
+    "mcp-server": "report"
   },
   "status": "active",
   "owner": "@odykyi"
