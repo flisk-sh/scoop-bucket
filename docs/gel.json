@@ -58,7 +58,9 @@
     "repeat-fix": "report",
     "agent-surface": "report",
     "crawl-trap": "report",
-    "mcp-server": "report"
+    "mcp-server": "report",
+    "os-command-path": "report",
+    "js-regex-backtracking": "report"
   },
   "status": "active",
   "owner": "@odykyi"
