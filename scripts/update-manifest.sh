@@ -8,13 +8,13 @@ releases="https://github.com/flisk-sh/releases/releases"
 tag="${1:-}"
 if [[ -z "$tag" ]]; then
   # /releases/latest redirects to /releases/tag/<tag>, and needs no token.
-  tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$releases/latest")"
+  tag="$(curl --proto =https -fsSLI -o /dev/null -w '%{url_effective}' "$releases/latest")"
   tag="${tag##*/}"
 fi
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $tag" >&2; exit 1; }
 version="${tag#v}"
 
-checksums="$(curl -fsSL "$releases/download/$tag/checksums.txt")"
+checksums="$(curl --proto =https -fsSL "$releases/download/$tag/checksums.txt")"
 
 sha() {
   local value
