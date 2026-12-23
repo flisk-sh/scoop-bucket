@@ -1,7 +1,8 @@
 name: Update and test the manifest
 
 # Release notifications and the scheduled fallback share the same tested
-# manifest update path. Publishing uses a token so GEL checks run on the PR.
+# manifest update path. The candidate is installed on Windows before it is published with the
+# workflow's own token, as in flisk-sh/homebrew-tap.
 on:
   schedule:
     - cron: "37 * * * *"
@@ -121,47 +122,25 @@ jobs:
     needs: [candidate, test]
     if: needs.candidate.outputs.changed == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          token: ${{ secrets.SCOOP_BUCKET_AUTOMATION_TOKEN }}
-      - name: Verify automation token
-        env:
-          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_AUTOMATION_TOKEN }}
-        run: |
-          if [[ -z "$GH_TOKEN" ]]; then
-            echo "::error::Set SCOOP_BUCKET_AUTOMATION_TOKEN with contents:write, pull-requests:write, and checks:read access to this repository"
-            exit 1
-          fi
+          ref: main
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: manifest
           path: bucket
-      - name: Open and merge a pull request after required checks pass
+      - name: Push the tested manifest
         env:
           VERSION: ${{ needs.candidate.outputs.version }}
-          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_AUTOMATION_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin automation/update-flisk-manifest || true
-          git checkout -B automation/update-flisk-manifest
           git add bucket/flisk.json
+          # another run may have published this version while this one was testing
+          if git diff --cached --quiet; then exit 0; fi
           git commit -s -m "flisk $VERSION"
-          git push --force-with-lease origin automation/update-flisk-manifest
-          pr_url="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head automation/update-flisk-manifest --json url --jq '.[0].url // empty')"
-          if [[ -z "$pr_url" ]]; then
-            body_file="$RUNNER_TEMP/pr-body.md"
-            cat >"$body_file" <<'EOF'
-          Fixes #2 and #6.
-
-          Update the Scoop manifest to the latest tested Flisk release. GEL checks run on this pull request before it merges.
-          EOF
-            pr_url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head automation/update-flisk-manifest --title "chore(scoop): update Flisk manifest to $VERSION" --body-file "$body_file")"
-          fi
-          gh pr checks --repo "$GITHUB_REPOSITORY" --required --watch "$pr_url"
-          gh pr merge --repo "$GITHUB_REPOSITORY" --squash "$pr_url"
+          git push
