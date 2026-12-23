@@ -18,15 +18,12 @@ test('manifest updater accepts release notifications and tests idempotency', () 
   assert.match(workflow, /cmp --silent .* bucket\/flisk\.json/);
 });
 
-test('manifest publisher opens a signed-off pull request and merges it after required checks pass', () => {
-  assert.match(workflow, /SCOOP_BUCKET_AUTOMATION_TOKEN/);
-  assert.match(workflow, /git commit -s -m "flisk \$VERSION"/);
-  assert.match(workflow, /gh pr create/);
-  assert.match(workflow, /gh pr checks .*--required --watch/);
-  assert.match(workflow, /gh pr merge .*--squash/);
-  assert.match(workflow, /gh pr list .*--head automation\/update-flisk-manifest /);
-  assert.doesNotMatch(workflow, /--head "\$GITHUB_REPOSITORY_OWNER:/);
-  assert.doesNotMatch(workflow, /git push\s*$/m);
+test('the publisher needs no secret, and publishes only a manifest that was installed on Windows', () => {
+  const job = workflow.slice(workflow.indexOf('\n  publish:'));
+  assert.doesNotMatch(workflow, /secrets\./);
+  assert.match(job, /needs: \[candidate, test\]/);
+  assert.match(job, /permissions:\r?\n\s+contents: write\r?\n/);
+  assert.doesNotMatch(job, /--force/);
 });
 
 // The `run: |` script of the named step, as the runner would receive it.
@@ -107,16 +104,16 @@ test('a current or absent release tag publishes the latest release quietly', (t)
   }
 });
 
-test('a retry reuses the open automation pull request', (t) => {
-  const { calls } = runStep(t, 'Open and merge a pull request after required checks pass', {
-    stubs: {
-      git: 'echo "git $*" >>"$CALLS"',
-      gh: `echo "gh $*" >>"$CALLS"
-if [[ "$1 $2" == "pr list" ]]; then echo https://github.com/flisk-sh/scoop-bucket/pull/99; fi`,
-    },
+const publish = (t, unchanged) =>
+  runStep(t, 'Push the tested manifest', {
+    stubs: { git: `echo "git $*" >>"$CALLS"\nif [[ "$1" == diff ]]; then exit ${unchanged ? 0 : 1}; fi` },
     env: { VERSION: '2.0.0' },
-  });
-  assert.doesNotMatch(calls, /gh pr create/);
-  assert.match(calls, /gh pr checks .*--required --watch .*pull\/99/);
-  assert.match(calls, /gh pr merge .*--squash .*pull\/99/);
+  }).calls;
+
+test('a new manifest is committed with a sign-off and pushed', (t) => {
+  assert.match(publish(t, false), /git add bucket\/flisk\.json\n[^]*git commit -s -m flisk 2\.0\.0\ngit push\n$/);
+});
+
+test('a version another run already published is not pushed again', (t) => {
+  assert.doesNotMatch(publish(t, true), /git (commit|push)/);
 });
